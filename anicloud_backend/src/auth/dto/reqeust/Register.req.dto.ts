@@ -1,22 +1,15 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { IsString, IsNotEmpty } from 'class-validator';
+import { AuthCredentialsDto } from '../../../lib/common/DTOs/AuthCredentials.dto.js';
 
-import {
-  IsString,
-  IsEmail,
-  MinLength,
-  IsNotEmpty,
-} from 'class-validator';
-
-export class RegisterReqDto {
+export class RegisterReqDto extends AuthCredentialsDto {
+  @ApiProperty({
+    description: 'Username of the user',
+    example: 'john_doe',
+    minLength: 1,
+    type: String,
+  })
   @IsString({ message: 'Username must be a string' })
   @IsNotEmpty({ message: 'Username should not be empty' })
   username: string;
-
-  @IsEmail({}, { message: 'Invalid email format' })
-  @IsNotEmpty({ message: 'Email should not be empty' })
-  email: string;
-
-  @IsString({ message: 'Password must be a string' })
-  @MinLength(6, { message: 'Password must be at least 6 characters long' })
-  @IsNotEmpty({ message: 'Password should not be empty' })
-  password: string;
 }

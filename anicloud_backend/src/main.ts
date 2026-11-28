@@ -2,12 +2,15 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { Request, Response, NextFunction } from 'express';
 import { Logger, ValidationPipe } from '@nestjs/common';
+import { setupSwagger } from '../configs/SwaggerSetup.config.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     logger: ['error', 'warn', 'log', 'debug', 'verbose'],
     abortOnError: false, // Дозволяє Nest спробувати завантажити інші модулі і показати повну картину
   });
+
+  setupSwagger(app);
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -38,7 +41,7 @@ async function bootstrap() {
     next();
   });
 
-  console.log('app port', port);
   await app.listen(port);
 }
+
 void bootstrap();

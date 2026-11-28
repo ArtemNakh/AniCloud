@@ -4,7 +4,7 @@ import { TokensController } from './tokens.controller.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Token } from './entities/token.entity.js';
 import { HashService } from '../lib/common/HashService.js';
-import { TokenProvider } from './TokenProvider.js';
+import { TokenProvider } from './provider/TokenProvider.js';
 import { JwtService } from '@nestjs/jwt';
 
 @Module({

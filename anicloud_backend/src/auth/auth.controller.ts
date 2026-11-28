@@ -2,6 +2,18 @@ import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { RegisterReqDto } from './dto/reqeust/Register.req.dto.js';
 import { LoginReqDto } from './dto/reqeust/Login.req.dto.js';
+import { IApiResponse } from '../lib/common/api-response.interface.js';
+import { TokenPayloadDto } from '../lib/common/DTOs/TokenPayload.dto.js';
+import { ApiStandardResponse } from '../lib/common/decorators/ApiStandard.doc.js';
+import {
+  ApiBadRequestResponse,
+  ApiBody,
+  ApiConflictResponse,
+  ApiOperation,
+} from '@nestjs/swagger';
+import { ApiDescriptionEndpoint } from '../lib/common/decorators/ApiDescriptionEndpoint.doc.js';
+import { RefreshAuthReqDto } from './dto/reqeust/RefreshAuth.req.dto.js';
+import { LogoutReqDto } from './dto/reqeust/Logout.req.dto.js';
 
 @Controller('auth')
 export class AuthController {
@@ -19,8 +31,21 @@ export class AuthController {
    * @throws {BadRequestException} Input data didn`t pass validation
    */
   @Post('register')
-  async register(@Body() dto: RegisterReqDto) {
-    return this.authService.register(dto);
+  @HttpCode(HttpStatus.CREATED)
+  @ApiDescriptionEndpoint({
+    summary: 'Register a new user',
+    description:
+      'Validates registration payload, checks for duplicate accounts, and creates a new user with the default role.',
+    successMessage: 'User successfully created',
+    bodyType: RegisterReqDto,
+    conflictDescription: 'User with such email or username already exists',
+  })
+  @ApiStandardResponse('User registration', 'User successfully created')
+  async register(@Body() dto: RegisterReqDto): Promise<IApiResponse> {
+    await this.authService.register(dto);
+    return {
+      message: 'User successfully created',
+    };
   }
 
   /**
@@ -36,8 +61,28 @@ export class AuthController {
    */
   @HttpCode(HttpStatus.OK)
   @Post('login')
-  async login(@Body() dto: LoginReqDto) {
-    return this.authService.login(dto);
+  @ApiDescriptionEndpoint({
+    summary: 'Login user',
+    description: 'User authorization into system',
+    successMessage: 'User successfully authenticated',
+    bodyType: LoginReqDto,
+  })
+  @ApiStandardResponse(
+    'Successfully authenticated',
+    'User successfully authenticated',
+    TokenPayloadDto,
+  )
+  async login(
+    @Body() dto: LoginReqDto,
+  ): Promise<IApiResponse<TokenPayloadDto>> {
+    const result = await this.authService.login(dto);
+    return {
+      data: {
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+      },
+      message: 'User successfully authenticated',
+    };
   }
 
   /**
@@ -53,8 +98,29 @@ export class AuthController {
    */
   @HttpCode(HttpStatus.OK)
   @Post('refresh')
-  async refreshTokens(@Body('refreshToken') refreshToken: string) {
-    return this.authService.refreshTokens(refreshToken);
+  @ApiDescriptionEndpoint({
+    summary: 'Refresh user authorization',
+    description: 'Refresh access and refresh token by refresh token',
+    successMessage: 'Tokens were successfully refreshed',
+    bodyType: RefreshAuthReqDto,
+  })
+  @ApiStandardResponse(
+    'Refresh tokens',
+    'Tokens were successfully refreshed',
+    TokenPayloadDto,
+  )
+  async refreshTokens(
+    @Body() payload: RefreshAuthReqDto,
+  ): Promise<IApiResponse<TokenPayloadDto>> {
+    const { refreshToken } = payload;
+    const result = await this.authService.refreshTokens(refreshToken);
+    return {
+      data: {
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+      },
+      message: 'Tokens were successfully refreshed',
+    };
   }
 
   /**
@@ -70,7 +136,18 @@ export class AuthController {
    */
   @HttpCode(HttpStatus.OK)
   @Post('logout')
-  async logout(@Body('email') email: string) {
-    return this.authService.logout(email);
+  @ApiDescriptionEndpoint({
+    summary: 'Logout user',
+    description: 'Deleted refresh token from auth',
+    successMessage: 'User logout',
+    bodyType: LogoutReqDto,
+  })
+  @ApiStandardResponse('User logout', 'user logout')
+  async logout(@Body() payload: LogoutReqDto): Promise<IApiResponse> {
+    const { email } = payload;
+    await this.authService.logout(email);
+    return {
+      message: 'User logout',
+    };
   }
 }

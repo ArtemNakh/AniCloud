@@ -5,7 +5,7 @@ import { Repository } from 'typeorm';
 import { HashService } from '../lib/common/HashService.js';
 import { TokenType } from './entities/token.interface.js';
 import { ConfigService } from '@nestjs/config';
-import { TokenProvider } from './TokenProvider.js';
+import { TokenProvider } from './provider/TokenProvider.js';
 
 /**
  * Manages persisted refresh tokens in the database, including creation

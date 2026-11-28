@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { UsersService } from '../users/users.service.js';
-import { TokenProvider } from '../tokens/TokenProvider.js';
+import { TokenProvider } from '../tokens/provider/TokenProvider.js';
 import { HashService } from '../lib/common/HashService.js';
 import { RegisterPayloadDto } from './dto/service/Register.payload.dto.js';
-import { ITokenPayload } from '../tokens/interfaces/TokensProvider.interface.js';
+import { ITokenPayload } from '../tokens/provider/TokensProvider.interface.js';
 import { TokensService } from '../tokens/tokens.service.js';
 import { IRole } from '../roles/entities/role.interface.js';
 import { LoginPayloadDto } from './dto/service/Login.payload.dto.js';
+import { TokenPayloadDto } from '../lib/common/DTOs/TokenPayload.dto.js';
 
 /**
  * Handles authentication flows including user registration, credential login,
@@ -40,7 +41,7 @@ export class AuthService {
    * @returns A promise resolving to an object with the created user's `id` and `email`.
    * @throws {BadRequestException} If a user with the given email already exists.
    */
-  async register(dto: RegisterPayloadDto) {
+  async register(dto: RegisterPayloadDto): Promise<{ message: string }> {
     // 1. Перевірка, чи існує користувач
     const existingUser = await this.usersService.findByEmail(dto.email);
     if (existingUser) {
@@ -54,32 +55,27 @@ export class AuthService {
     });
 
     return {
-      user: {
-        id: newUser.id,
-        email: newUser.email,
-      },
+      message: 'User registered successfully',
     };
   }
 
   /**
-   * Authenticates a user by email and password and issues token pairs.
+   * Authenticates a user by email and password and issues token pairs
    *
    * Verifies user existence and password match, generates access and refresh tokens,
-   * persists the refresh token via `TokensService`, and returns tokens with user details.
+   * persists the refresh token via `TokensService`, and returns tokens with user details
    *
    * @param dto - Payload containing login credentials (`email` and `password`).
-   * @returns A promise resolving to `accessToken`, `refreshToken`, and basic `user` info.
-   * @throws {UnauthorizedException} If the user does not exist or the password is invalid.
+   * @returns A promise resolving to `accessToken`, `refreshToken`
+   * @throws {UnauthorizedException} If the user does not exist or the password is invalid
    */
-  async login(dto: LoginPayloadDto) {
-    // 1. Пошук користувача за email
+  async login(dto: LoginPayloadDto): Promise<TokenPayloadDto> {
     const user = await this.usersService.findByEmail(dto.email);
 
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    // 2. Порівняння паролів (bcrypt.compare)
     const isPasswordValid = await this.hashService.comparePassword(
       dto.password,
       user.password,
@@ -89,7 +85,6 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    // 3. Генерація Access та Refresh токенів
     const roles = user.roles?.map((role) => role.name).filter(Boolean) ?? [];
 
     const payload: ITokenPayload = {
@@ -100,17 +95,11 @@ export class AuthService {
     const accessToken = this.tokenProvider.generateAccessToken(payload);
     const refreshToken = this.tokenProvider.generateRefreshToken(user.id);
 
-    // 4. Збереження хешу Refresh токена в БД (для безпеки краще зберігати саме хеш)
     await this.tokensService.saveRefreshToken(user.email, refreshToken);
 
-    // 5. Повернення токенів та даних користувача
     return {
       accessToken,
       refreshToken,
-      user: {
-        id: user.id,
-        email: user.email,
-      },
     };
   }
 
@@ -126,7 +115,7 @@ export class AuthService {
    * @throws {UnauthorizedException} If the token is invalid/expired, the user is not found,
    * or the token does not match the stored token hash.
    */
-  async refreshTokens(oldRefreshToken: string) {
+  async refreshTokens(oldRefreshToken: string): Promise<TokenPayloadDto> {
     // 1. Верифікація старого рефреш-токена (TokenService викине UnauthorizedException, якщо він невалідний)
     const payload = this.tokenProvider.verifyRefreshToken(oldRefreshToken);
     console.log('payload', payload);
@@ -169,8 +158,11 @@ export class AuthService {
    * @param email - Email address of the user whose refresh token should be removed.
    * @returns A promise resolving to the result of `TokensService.removeRefreshToken`.
    */
-  async logout(email: string) {
+  async logout(email: string): Promise<{ message: string }> {
     // Видалення (або занулення) Refresh токена з бази даних
-    return this.tokensService.removeRefreshToken(email);
+    this.tokensService.removeRefreshToken(email);
+    return {
+      message: 'Logout user',
+    };
   }
 }

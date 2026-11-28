@@ -9,7 +9,9 @@ import { User } from '../users/entities/user.entity.js';
 @Injectable()
 export class RolesService {
   constructor(
-    @InjectRepository(Role) private roleRepository: Repository<Role>,
+    @InjectRepository(Role) 
+    private roleRepository: Repository<Role>,
+    
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
   ) {}

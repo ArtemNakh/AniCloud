@@ -3,7 +3,7 @@ export interface ITokenPayload {
   roles?: string[];
 }
 
-export interface ITokenService {
+export interface ITokenProvider {
   generateAccessToken(user: ITokenPayload): string;
   generateRefreshToken(userId: number | string): string;
   verifyAccessToken(token: string): ITokenPayload;

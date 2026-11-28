@@ -3,14 +3,14 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import {
   ITokenPayload,
-  ITokenService,
-} from './interfaces/TokensProvider.interface.js';
+  ITokenProvider,
+} from './TokensProvider.interface.js';
 
 /**
  * Signs, verifies, and calculates expiration timestamps for JWT access and refresh tokens
  */
 @Injectable()
-export class TokenProvider implements ITokenService {
+export class TokenProvider implements ITokenProvider {
   private readonly accessSecret: string;
   private readonly refreshSecret: string;
   private readonly accessExpiresIn: string;
