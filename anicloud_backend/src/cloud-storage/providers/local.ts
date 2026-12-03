@@ -41,7 +41,6 @@ export class LocalService extends CloudStorage {
   ): Promise<string> {
     try {
       key = setDefaultExtensions(key, contentType);
-
       const fullPath = this.getFullPath(key);
 
       // Create directory if it doesn't exist
@@ -86,12 +85,15 @@ export class LocalService extends CloudStorage {
   async deleteFile(key: string): Promise<boolean> {
     try {
       if (!(await this.exists(key))) {
+        console.log('exist path');
         throw new Error('The specified key does not exist.');
       }
 
       const fullPath = this.getFullPath(key);
+      console.log('fullpath', fullPath);
       await unlink(fullPath);
 
+      console.log('deleted');
       try {
         await unlink(`${fullPath}.meta`);
       } catch {

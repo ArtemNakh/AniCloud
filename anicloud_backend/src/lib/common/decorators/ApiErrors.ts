@@ -5,17 +5,34 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 
-export const ApiCommonValidationError = () =>
-  ApiBadRequestResponse({
-    description: 'Input data did not pass validation',
+export interface ApiValidationErrorOptions {
+  description?: string;
+  messages?: string | string[];
+  statusCode?: number;
+  error?: string;
+}
+
+export const ApiCommonValidationError = (
+  options: ApiValidationErrorOptions = {},
+) => {
+  const {
+    description = 'Input data did not pass validation',
+    messages = ['field must not be empty'],
+    statusCode = 400,
+    error = 'Bad Request',
+  } = options;
+
+  return ApiBadRequestResponse({
+    description,
     schema: {
       example: {
-        statusCode: 400,
-        message: ['field must not be empty'],
-        error: 'Bad Request',
+        statusCode,
+        message: Array.isArray(messages) ? messages : [messages],
+        error,
       },
     },
   });
+};
 
 export const ApiAuthError = () =>
   ApiUnauthorizedResponse({
@@ -31,7 +48,14 @@ export const ApiAuthError = () =>
 
 export const ApiResourceNotFound = (resourceName = 'Resource') =>
   ApiNotFoundResponse({
-    description: `${resourceName} not found`,
+    description: `Resource not found`,
+    schema: {
+      example: {
+        statusCode: 404,
+        message: `${resourceName} not found`,
+        error: 'Not Found',
+      },
+    },
   });
 
 export const ApiResourceConflict = (description = 'Resource already exists') =>

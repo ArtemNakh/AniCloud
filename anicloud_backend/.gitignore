@@ -4,6 +4,7 @@
 /build
 
 plansOnFuture
+/cloudtest
 
 # TypeScript build cache
 *.tsbuildinfo
