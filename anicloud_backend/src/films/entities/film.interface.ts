@@ -14,3 +14,5 @@ export interface IFilm {
   genres?: IGenre[] | undefined;
 }
 
+// Possible filed for media
+export type FilmMediaLinkField = Extract<keyof IFilm, `${string}Link`>;
