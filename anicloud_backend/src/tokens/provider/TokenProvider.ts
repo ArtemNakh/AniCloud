@@ -1,10 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
-import {
-  ITokenPayload,
-  ITokenProvider,
-} from './TokensProvider.interface.js';
+import { ITokenPayload, ITokenProvider } from './TokensProvider.interface.js';
 
 /**
  * Signs, verifies, and calculates expiration timestamps for JWT access and refresh tokens
@@ -83,8 +80,11 @@ export class TokenProvider implements ITokenProvider {
    */
   public verifyAccessToken(token: string): ITokenPayload {
     try {
-      return this.jwtService.verify<ITokenPayload>(token);
-    } catch {
+      return this.jwtService.verify<ITokenPayload>(token, {
+        secret: this.accessSecret,
+      });
+    } catch (err) {
+      console.log('err', err);
       throw new UnauthorizedException('Invalid or expired access token');
     }
   }
