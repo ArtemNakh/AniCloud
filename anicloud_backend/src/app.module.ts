@@ -15,6 +15,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { jwtConfigAsync } from '../configs/JWTModule.config.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CloudStorageModule } from './cloud-storage/cloud-storage.module.js';
+import { VotingModule } from './voting/voting.module.js';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { CloudStorageModule } from './cloud-storage/cloud-storage.module.js';
     PermissionsModule,
     AuthModule,
     CloudStorageModule,
+    VotingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 // /**
 //      * Таблиця `approval_request` зберігає самі запити на зміни, які проходять голосування
@@ -73,11 +73,11 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 export class ApprovalRequest1796463986578 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
-            CREATE TABLE IF NOT EXISTS approval_request(
+            CREATE TABLE IF NOT EXISTS approval_requests(
             id INTEGER UNSIGNED NOT NULL AUTO_INCREMENT,
             action_type VARCHAR(64) NOT NULL,
             target_type VARCHAR(32) NOT NULL,
-            target_id INTEGER UNSIGNED NULL,
+            target_id INTEGER UNSIGNED NOT NULL,
             requester_id INTEGER UNSIGNED NOT NULL,
             payload JSON NOT NULL,
             status ENUM('PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED')
@@ -92,7 +92,7 @@ export class ApprovalRequest1796463986578 implements MigrationInterface {
             INDEX idx_approval_request_status_created (status, created_at),
             INDEX idx_approval_request_target (target_type, target_id),
             INDEX idx_approval_request_requester (requester_id),
-            CONSTRAINT fk_approval_request_requester
+            CONSTRAINT fk_approval_requests_requester
             FOREIGN KEY (requester_id) REFERENCES users(id)
             ON DELETE RESTRICT ON UPDATE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -100,6 +100,6 @@ export class ApprovalRequest1796463986578 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TABLE IF EXISTS approval_request`);
+    await queryRunner.query(`DROP TABLE IF EXISTS approval_requests`);
   }
 }

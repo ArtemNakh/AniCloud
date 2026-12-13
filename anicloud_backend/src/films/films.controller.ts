@@ -3,6 +3,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Injectable,
   Param,
   ParseIntPipe,
   Post,
@@ -27,6 +28,11 @@ import { ApiDescriptionEndpoint } from '../lib/common/decorators/ApiDescriptionE
 import { IApiResponse } from '../lib/common/api-response.interface.js';
 import { FilmIdParam } from './dto/request/filmId.param.dto.js';
 import { FilmResponseDto } from './dto/response/Film.response.dto.js';
+import {
+  ApprovalActionType,
+  ApprovalRequest,
+} from '../voting/entities/ApprovalRequest.entity.js';
+
 
 @Controller('films')
 export class FilmsController {
@@ -300,6 +306,41 @@ decidedAt — час рішення.
 
     return { data: { url }, message: 'Recieved link into trailer' };
   }
+
+
+
+
+
+
+
+  // доорбти Перевірка  запитів на голосування
+  //   @Patch(':id')
+  //   @HttpCode(HttpStatus.ACCEPTED)
+  //   @Authorize({
+  //     roles: [RoleName.ADMINCONTENT],
+  //     permissions: [Permission.FILMS_UPDATE],
+  //     match: 'all',
+  //   })
+  //   async updateFilm(
+  //     @Param('id', ParseIntPipe) filmId: number,
+  //     @Body() dto: UpdateFilmBodyDto,
+  //     @Req() req: { currentUser: IUser },
+  //   ) {
+  //     const request = await this.approvalsService.createRequest({
+  //       actionType: ApprovalActionType.UPDATE_FILM,
+  //       targetId: filmId,
+  //       payload: dto,
+  //       createdById: req.currentUser.id,
+  //       requiredApprovals: 10,
+  //     });
+
+  //     return {
+  //       message: 'Approval request created',
+  //       requestId: request.id,
+  //       status: request.status,
+  //       requiredApprovals: request.requiredApprovals,
+  //     };
+  //   }
 }
 
 // # Завантаження логотипу для фільму з id = 1

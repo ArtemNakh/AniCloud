@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 // /**
 //      * Таблиця `approval_votes` зберігає індивідуальні голоси учасників голосування
@@ -58,7 +58,7 @@ export class ApprovalVotes1796463987688 implements MigrationInterface {
             UNIQUE KEY uq_approval_votes_request_voter (request_id, voter_id),
             INDEX idx_approval_votes_voter (voter_id),
             CONSTRAINT fk_approval_votes_request
-            FOREIGN KEY (request_id) REFERENCES approval_request(id)
+            FOREIGN KEY (request_id) REFERENCES approval_requests(id)
             ON DELETE CASCADE ON UPDATE CASCADE,
             CONSTRAINT fk_approval_votes_voter
             FOREIGN KEY (voter_id) REFERENCES users(id)
