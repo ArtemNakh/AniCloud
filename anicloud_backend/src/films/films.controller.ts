@@ -3,36 +3,16 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  Injectable,
   Param,
-  ParseIntPipe,
   Post,
   Req,
 } from '@nestjs/common';
 import { FilmsService } from './films.service.js';
-import {
-  ApiBadRequestResponse,
-  ApiBody,
-  ApiConsumes,
-  ApiFoundResponse,
-  ApiHeader,
-  ApiNotFoundResponse,
-  ApiOkResponse,
-  ApiOperation,
-  ApiParam,
-  ApiProduces,
-} from '@nestjs/swagger';
-import type { Response } from 'express';
+
 import type { Request } from 'express';
-import { ApiDescriptionEndpoint } from '../lib/common/decorators/ApiDescriptionEndpoint.doc.js';
 import { IApiResponse } from '../lib/common/api-response.interface.js';
 import { FilmIdParam } from './dto/request/filmId.param.dto.js';
 import { FilmResponseDto } from './dto/response/Film.response.dto.js';
-import {
-  ApprovalActionType,
-  ApprovalRequest,
-} from '../voting/entities/ApprovalRequest.entity.js';
-
 
 @Controller('films')
 export class FilmsController {
@@ -306,12 +286,6 @@ decidedAt — час рішення.
 
     return { data: { url }, message: 'Recieved link into trailer' };
   }
-
-
-
-
-
-
 
   // доорбти Перевірка  запитів на голосування
   //   @Patch(':id')

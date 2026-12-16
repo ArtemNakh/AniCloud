@@ -1,6 +1,7 @@
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -62,3 +63,32 @@ export const ApiResourceConflict = (description = 'Resource already exists') =>
   ApiConflictResponse({
     description,
   });
+
+
+
+
+  
+export interface ApiForbiddenErrorOptions {
+  description?: string;
+  message?: string;
+  error?: string;
+}
+
+export const ApiForbiddenError = (options: ApiForbiddenErrorOptions = {}) => {
+  const {
+    description = 'Insufficient permissions to access this resource',
+    message = 'Forbidden resource',
+    error = 'Forbidden',
+  } = options;
+
+  return ApiForbiddenResponse({
+    description,
+    schema: {
+      example: {
+        statusCode: 403,
+        message,
+        error,
+      },
+    },
+  });
+};

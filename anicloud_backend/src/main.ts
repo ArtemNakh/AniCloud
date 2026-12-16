@@ -7,7 +7,7 @@ import { setupSwagger } from '../configs/SwaggerSetup.config.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     logger: ['error', 'warn', 'log', 'debug', 'verbose'],
-    abortOnError: false, // Дозволяє Nest спробувати завантажити інші модулі і показати повну картину
+    abortOnError: false, 
   });
 
   setupSwagger(app);

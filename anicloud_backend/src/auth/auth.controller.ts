@@ -5,7 +5,7 @@ import { LoginReqDto } from './dto/reqeust/Login.req.dto.js';
 import { IApiResponse } from '../lib/common/api-response.interface.js';
 import { TokenPayloadDto } from '../lib/common/DTOs/TokenPayload.dto.js';
 
-import { ApiDescriptionEndpoint } from '../lib/common/decorators/ApiDescriptionEndpoint.doc.js';
+// import { ApiDescriptionEndpoint } from '../lib/common/decorators/ApiDescriptionEndpoint.doc.js';
 import { RefreshAuthReqDto } from './dto/reqeust/RefreshAuth.req.dto.js';
 import { LogoutReqDto } from './dto/reqeust/Logout.req.dto.js';
 @Controller('auth')

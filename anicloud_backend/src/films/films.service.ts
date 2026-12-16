@@ -9,10 +9,6 @@ import { FILM_MEDIA_TARGETS, FilmMediaTarget } from './film-media.constant.js';
 import { FilmMediaUrlResponse } from './dto/FilmMedia.response.js';
 import { randomUUID } from 'crypto';
 import { FilmMediaLinkField, IFilm } from './entities/film.interface.js';
-import {
-  ApprovalActionType,
-  ApprovalRequest,
-} from '../voting/entities/ApprovalRequest.entity.js';
 
 /**
  * Service for managing {@link Film} records and their associated media assets

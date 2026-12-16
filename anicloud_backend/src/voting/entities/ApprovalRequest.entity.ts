@@ -11,7 +11,11 @@ import {
 } from 'typeorm';
 import type { ApprovalVote } from './ApprovalVote.entity.js';
 import { User } from '../../users/entities/user.entity.js';
-import { ApprovalActionType,ApprovalStatus,type ApprovalTargetType, } from './ApprovalRequest.interface.js';
+import {
+  type ApprovalActionType,
+  ApprovalStatus,
+  type ApprovalTargetType,
+} from './ApprovalRequest.interface.js';
 
 @Entity('approval_requests')
 export class ApprovalRequest {
@@ -39,7 +43,6 @@ export class ApprovalRequest {
   })
   status: ApprovalStatus;
 
-  /** Скільки голосів "ЗА" потрібно для виконання дії */
   @Column({ name: 'required_approvals', type: 'int', default: 10 })
   requiredApprovals: number;
 
@@ -49,16 +52,16 @@ export class ApprovalRequest {
   @Column({ name: 'expires_at', type: 'datetime', nullable: true })
   expiresAt?: Date | null;
 
+  /**Time when request ended */
   @Column({ name: 'resolved_at', type: 'datetime', nullable: true })
   resolvedAt?: Date | null;
 
-  /** Хто створив запит */
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'requester_id' })
   createdBy: User;
 
   @OneToMany('ApprovalVote', 'request')
-  votes: Relation<ApprovalVote[]>;
+  votes?: Relation<ApprovalVote[]>;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
