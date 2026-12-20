@@ -132,6 +132,13 @@ You can explore and test the interactive API documentation directly in your brow
 
 ## 📦Installation
 * Backend
+
+npm run build
+
+docker compose up -d 
+docker exec backnest npm run migration:run
+docker exec backnest npm run seeds:run
+ 
 * Frontend
 
 
