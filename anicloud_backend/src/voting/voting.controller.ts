@@ -14,34 +14,22 @@ import {
 } from '@nestjs/common';
 import { VotingService } from './voting.service.js';
 import { IUser } from '../users/entities/user.interface.js';
-import {
-  ApiBody,
-  ApiOkResponse,
-  ApiOperation,
-  ApiParam,
-} from '@nestjs/swagger';
 import { CastVoteBodyDto } from './dto/request/CastVote.body.dto.js';
 import { GetVotingRequestsQueryDto } from './dto/request/GetVotingRequest.query.dto.js';
 import { CreateVotingRequestBodyDto } from './dto/request/CreateVotingRequest.body.dto.js';
 import { ApiGetVotingRequests } from './dto/ApiDoc/ApiGetVotingRequest.doc.js';
 import { IApiResponse } from '../lib/common/api-response.interface.js';
 import { ApprovalRequestResponseDto } from './dto/response/ApprovalRequest.response.dto.js';
-import { VoteResponseDto } from './dto/response/Vote.response.dto.js';
 import { ApiGetVotingRequest } from './dto/ApiDoc/ApiGetVoteRequest.dto.js';
 import ApiVote from './dto/ApiDoc/ApiVote.doc.js';
 import { ApiCreateVoteRequest } from './dto/ApiDoc/ApiCreateVoteRequest.dto.js';
-import { IApprovalVote } from './entities/ApprovalVote.interface.js';
 import { IApprovalRequest } from './entities/ApprovalRequest.interface.js';
 import { Vote_RequestResponseDto } from './dto/response/Vote_Request.response.dto.js';
 import CancelRequestResponseDto from './dto/response/CancelRequest.response.dto.js';
 import { ApiCancelRequest } from './dto/ApiDoc/ApiCancelRequest.dto.js';
-import { ITokenPayload } from '../tokens/provider/TokensProvider.interface.js';
 import { AccessGuard } from '../lib/common/Guards/Access.guard.js';
 import { JwtAuthGuard } from '../lib/common/Guards/JwtAuth.guard.js';
 import { Authorize } from '../lib/common/decorators/access.decorator.js';
-import type { Request } from 'express';
-import { RoleName } from '../roles/entities/role.interface.js';
-import { Permission } from '../lib/common/permissions.enum.js';
 import { CurrentUser } from '../lib/common/decorators/GetCurrentUser.decorator.js';
 import type { AuthUser } from '../lib/common/types/auth-request.type.js';
 

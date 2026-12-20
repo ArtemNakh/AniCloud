@@ -4,8 +4,10 @@ import { GCSConfig } from '../cloud-storage-client/CloudStorage.config.js';
 import { Readable } from 'stream';
 import { ContentType } from '../extends/contentType.js';
 import { FileMetadata } from '../extends/metadata.js';
+import { Logger } from '@nestjs/common';
 
 export class GCSService extends CloudStorage {
+  private readonly logger = new Logger(GCSService.name);
   private readonly client: Storage;
   private readonly bucket: Bucket;
 
@@ -30,6 +32,10 @@ export class GCSService extends CloudStorage {
       credentials: credentials,
     });
     this.bucket = this.client.bucket(config.bucket);
+
+    this.logger.log(
+      `GCSService initialized: projectId=${config.projectId}, bucket=${config.bucket}`,
+    );
   }
 
   async exists(key: string): Promise<boolean> {
@@ -45,7 +51,7 @@ export class GCSService extends CloudStorage {
   async uploadFile(
     key: string,
     file: Buffer | Readable,
-    contentType?: ContentType | string,
+    contentType?: ContentType | (string & {}),
   ): Promise<string> {
     try {
       const fileHandle = this.bucket.file(key);
@@ -69,6 +75,8 @@ export class GCSService extends CloudStorage {
 
       return this.getSignedUrl(key);
     } catch (error: any) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Failed to upload file to GCS: key=${key}`, message);
       throw new Error(`Failed to upload file: ${error.message}`);
     }
   }
@@ -91,6 +99,7 @@ export class GCSService extends CloudStorage {
       const fileHandle = this.bucket.file(key);
       await fileHandle.delete();
 
+      this.logger.log(`GCS file deleted: key=${key}`);
       return true;
     } catch (error: any) {
       throw new Error(`Failed to delete file: ${error.message}`);

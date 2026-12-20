@@ -1,5 +1,4 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ApprovalStatus } from '../../entities/ApprovalRequest.interface.js';
 import { VoteDecision } from '../../entities/ApprovalVote.interface.js';
 import { ApprovalRequestResponseDto } from './ApprovalRequest.response.dto.js';
 

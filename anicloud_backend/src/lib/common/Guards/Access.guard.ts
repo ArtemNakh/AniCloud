@@ -162,13 +162,11 @@ export class AccessGuard implements CanActivate {
       ),
     );
 
-    const hasRoleAccess =
-      requiredRoles.length > 0 &&
-      requiredRoles.some((role) => userRoles.has(role));
+    const hasRoleAccess = requiredRoles.some((role) => userRoles.has(role));
 
-    const hasPermissionAccess =
-      requiredPermissions.length > 0 &&
-      requiredPermissions.some((permission) => userPermissions.has(permission));
+    const hasPermissionAccess = requiredPermissions.some((permission) =>
+      userPermissions.has(permission),
+    );
 
     const matchMode = accessOptions?.match ?? 'any';
 

@@ -3,6 +3,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Logger,
   Param,
   Post,
   Req,
@@ -13,150 +14,36 @@ import type { Request } from 'express';
 import { IApiResponse } from '../lib/common/api-response.interface.js';
 import { FilmIdParam } from './dto/request/filmId.param.dto.js';
 import { FilmResponseDto } from './dto/response/Film.response.dto.js';
+import { ApiUploadFilmLogo } from './dto/api/UploadFilmLogo.api.dto.js';
+import { ApiUploadFilmTrailer } from './dto/api/UploadFilmTrailer.api.dto.js';
+import { ApiGetFilmLogo } from './dto/api/GetFilmLogo.api.dto.js';
+import { ApiGetFilmTrailer } from './dto/api/GetFilmTrailer.api.dto.js';
 
 @Controller('films')
 export class FilmsController {
+  private readonly logger = new Logger(FilmsController.name);
+
   constructor(private readonly filmsService: FilmsService) {}
 
-  //   getListFilm(){}
-  //   getFilmById(){}
-  //   updateFilm(){}
-  //   deleteFilm(){}
-
   /**
-   * План дій
-   * 
-   * 
-   * додати гуарди для автрізації та декоратори до них
-   * 
-   * 
-   * додати таблиці для голосування
-   * 
-   * 
-   * 
-   * 
-   * потім додавати функціонал
-   * 
-   * 
-   * 1. Які саме 2 таблиці
-Перша таблиця (approval_requests / запит на дію) — зберігає сам запит: що хочуть зробити (наприклад, оновити фільм), які нові дані пропонуються (payload), статус (PENDING, APPROVED, REJECTED), скільки голосів треба (requiredApprovals = 10) і посилання на сутність (filmId).
-
-Друга таблиця (approval_votes / голоси) — зберігає хто саме з адмінів, коли і як проголосував (APPROVED чи REJECTED) по конкретному запиту. Тобто це і є таблиця тих, хто проголосував, прив'язана до запиту.
-
-2. Чи видаляються записи після 10 голосів
-Зазвичай не видаляють, а змінюють статус (PENDING → APPROVED / APPLIED) або роблять soft delete / архівування.
-
-Чому так роблять:
-
-Історія та аудит: якщо через місяць виникне питання, хто погодив зміну назви чи трейлера фільму, в approval_votes залишиться чіткий слід — які саме 10 адмінів схвалили і коли.
-
-Захист від повторного виконання: якщо запит залишається в БД зі статусом APPROVED (або APPLIED), система легко перевірить, що його вже застосували, і не виконає оновлення вдруге.
-
-Ідемпотентність та розбір інцидентів: якщо зміна виявиться помилковою, простіше відкотити її або розібратися по логах, коли все збережено.
-
-
-
-
-
-
-
-
-
-
-
-Основна модель даних
-Зазвичай використовують дві сутності (у реляційній БД типу PostgreSQL / TypeORM / Prisma):
-
-ApprovalRequest (запит на схвалення)
-
-id — унікальний ID запиту.
-
-actionType — тип дії, наприклад 'UPDATE_FILM' (зручно масштабувати на інші критичні дії).
-
-targetId — ID цільової сутності (наприклад, filmId).
-
-payload — JSON з новими даними або diff-змінами (наприклад, { title, description, trailerLink }).
-
-status — стан запиту: 'PENDING', 'APPROVED', 'REJECTED', 'EXPIRED' (або 'APPLIED').
-
-requiredApprovals — необхідна кількість схвалень (наприклад, 10, або динамічно на момент створення запиту, щоб склад адмінів пізніше не зламав логіку).
-
-createdById / createdAt / expiresAt — хто ініціював, коли створено, чи є дедлайн.
-
-ApprovalVote (голос конкретного адміна)
-
-id — ID голосу.
-
-requestId — зв'язок із ApprovalRequest.
-
-adminId — ID користувача з роллю admin.
-
-decision — 'APPROVED' або 'REJECTED'.
-
-comment — опціональна причина/коментар.
-
-decidedAt — час рішення.
-
-Унікальний індекс (requestId, adminId) — щоб один адмін не міг проголосувати двічі (або щоб міг оновити голос, якщо це дозволено правилами).
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-для виконання певних дій(наприклад додати чи видалити потрібно схавлення 10 чи більше людей) це робиться через додаткові таблиці
-
-
-
-
-
-
-   * 
-   * 
+   * Uploads and saves a logo image for a specific film.
+   *
+   * Streams the raw binary image request payload to cloud storage via
+   * `FilmsService.saveLogo()`, updates the film's logo reference in the database,
+   * removes the previous logo if one existed, records an audit log entry, and
+   * returns the updated film wrapped in `IApiResponse`.
+   *
+   * @param param - Route parameters containing the target `filmId`.
+   * @param req - Incoming HTTP request carrying the raw binary image stream.
+   * @returns Standardized API response with the updated `FilmResponseDto` in `data` and a status `message`.
+   *
+   * @throws {BadRequestException} If `filmId`, `Content-Type`, or the request stream is invalid.
+   * @throws {NotFoundException} If no film exists with the given `filmId`.
+   * @throws {Error} If uploading or replacing the file in cloud storage fails.
    */
-
   @Post(':filmId/logo')
   @HttpCode(HttpStatus.OK)
-  // @ApiDescriptionEndpoint({
-  //   summary: 'Upload film logo',
-  //   description:
-  //     'Streams a raw binary image payload to cloud storage, updates the film logo reference in the database, and removes the previous logo file if present.',
-  //   status: HttpStatus.OK,
-  //   consumes: ['image/jpeg', 'image/png', 'image/webp'],
-  //   headers: [
-  //     {
-  //       name: 'Content-Type',
-  //       required: true,
-  //       description:
-  //         'MIME-тип зображення (наприклад, image/jpeg або image/webp)',
-  //       schema: { type: 'string', example: 'image/jpeg' },
-  //     },
-  //   ],
-  //   body: {
-  //     description: 'Binary image content',
-  //     schema: {
-  //       type: 'string',
-  //       format: 'binary',
-  //     },
-  //   },
-  //   response: {
-  //     description: 'Success',
-  //     message: 'Logo was upload successfully and saved',
-  //     dto: FilmResponseDto,
-  //   },
-  //   badResponse: { description: 'Uncorrect id or request' },
-  //   notFoundMessage: 'film with such id not found',
-  // })
+  @ApiUploadFilmLogo()
   async uploadLogo(
     @Param() param: FilmIdParam,
     @Req() req: Request,
@@ -164,40 +51,31 @@ decidedAt — час рішення.
     const { filmId } = param;
     const contentType = req.headers['content-type'];
     const result = await this.filmsService.saveLogo(filmId, req, contentType);
+
+    this.logger.log(
+      `Film logo uploaded: filmId=${filmId}, contentType=${contentType ?? 'unknown'}`,
+    );
     return { data: result, message: `Logo successfully saved` };
   }
 
+  /**
+   * Uploads and saves a trailer video for a specific film.
+   *
+   * Streams the raw binary video request payload to cloud storage via
+   * `FilmsService.saveTrailer()`, updates the film's `trailerLink` in the database,
+   * deletes the previous trailer file if present, records an audit log entry, and
+   * returns the updated film wrapped in `IApiResponse`.
+   *
+   * @param param - Route parameters containing the target `filmId`.
+   * @param req - Incoming HTTP request carrying the raw binary video stream.
+   * @returns Standardized API response with the updated `FilmResponseDto` in `data` and a status `message`.
+   *
+   * @throws {BadRequestException} If `filmId`, `Content-Type`, or the request stream is invalid.
+   * @throws {NotFoundException} If no film exists with the given `filmId`.
+   * @throws {Error} If uploading or replacing the trailer in cloud storage fails.
+   */
   @Post(':filmId/trailer')
-  // @ApiDescriptionEndpoint({
-  //   summary: 'Upload film trailer',
-  //   description:
-  //     'Accepts a binary video stream, stores it in storage, updates the trailerLink of the Film entity, and deletes the previous file.',
-  //   status: HttpStatus.OK,
-  //   consumes: ['video/mp4', 'video/webm', 'video/ogg'],
-  //   headers: [
-  //     {
-  //       name: 'Content-Type',
-  //       required: true,
-  //       description:
-  //         'MIME type of the video file (for example, `video/mp4` or `video/webm`)',
-  //       schema: { type: 'string', example: 'video/mp4' },
-  //     },
-  //   ],
-  //   body: {
-  //     description: 'Binary video content',
-  //     schema: {
-  //       type: 'string',
-  //       format: 'binary',
-  //     },
-  //   },
-  //   response: {
-  //     description: 'Success',
-  //     message: 'Trailer was upload successfully and saved',
-  //     dto: FilmResponseDto,
-  //   },
-  //   badResponse: { description: 'Uncorrect id or request' },
-  //   notFoundMessage: 'film with such id not found',
-  // })
+  @ApiUploadFilmTrailer()
   async uploadTrailer(
     @Param() param: FilmIdParam,
     @Req() req: Request,
@@ -205,85 +83,68 @@ decidedAt — час рішення.
     const { filmId } = param;
     const contentType = req.headers['content-type'];
     const res = await this.filmsService.saveTrailer(filmId, req, contentType);
+
+    this.logger.log(
+      `Film trailer uploaded: filmId=${filmId}, contentType=${contentType ?? 'unknown'}`,
+    );
+
     return {
       data: res,
       message: 'Trailer was upload successfully and saved',
     };
   }
 
+  /**
+   * Retrieves the access URL for a film's logo image.
+   *
+   * Resolves the logo reference via `FilmsService.getLogoUrlById()`, records a
+   * debug log entry without exposing the URL, and returns the link wrapped in
+   * `IApiResponse`.
+   *
+   * @param param - Route parameters containing the target `filmId`.
+   * @returns Standardized API response with `{ url: string }` in `data` and a status `message`.
+   *
+   * @throws {BadRequestException} If `filmId` is not a valid integer.
+   * @throws {NotFoundException} If the film or its logo asset does not exist.
+   * @throws {Error} If resolving the logo URL from storage fails.
+   */
   @Get(':filmId/logo')
-  // @ApiOkResponse({
-  //   description: 'Binary logo image returned successfully.',
-  //   content: {
-  //     'image/*': {
-  //       schema: {
-  //         type: 'string',
-  //         format: 'binary',
-  //       },
-  //     },
-  //   },
-  // })
-  // @ApiBadRequestResponse({
-  //   description: 'Invalid film ID parameter (must be an integer).',
-  // })
-  // @ApiNotFoundResponse({
-  //   description: 'Film or logo asset was not found.',
-  // })
-  // @ApiDescriptionEndpoint({
-  //   summary: 'Get link film logo',
-  //   description: 'Return url on link to cloud storage',
-  //   status: HttpStatus.OK,
-  //   response: {
-  //     description: 'success getting link',
-  //     message: 'Link to photo recieved',
-  //     dto: { url:string },
-  //   },
-  // })
+  @ApiGetFilmLogo()
   async getLogo(
     @Param() param: FilmIdParam,
   ): Promise<IApiResponse<{ url: string }>> {
     const { filmId } = param;
     const { url } = await this.filmsService.getLogoUrlById(filmId);
 
+    this.logger.debug(`Film logo URL retrieved: filmId=${filmId}`);
+
     return { data: { url: url }, message: 'Link to photo recieved' };
   }
 
+  /**
+   * Retrieves the access URL for a film's trailer video.
+   *
+   * Resolves the trailer reference via `FilmsService.getTrailerUrlById()`, records a
+   * debug log entry without exposing the URL, and returns the link wrapped in
+   * `IApiResponse`.
+   *
+   * @param param - Route parameters containing the target `filmId`.
+   * @returns Standardized API response with `{ url: string }` in `data` and a status `message`.
+   *
+   * @throws {BadRequestException} If `filmId` is not a valid integer.
+   * @throws {NotFoundException} If the film or its trailer asset does not exist.
+   * @throws {Error} If resolving the trailer URL from storage fails.
+   */
   @Get(':id/trailer')
-  // @ApiOperation({
-  //   summary: 'Redirect to film trailer URL',
-  //   description:
-  //     'Generates a time-limited signed URL for the film trailer and responds with a 302 redirect.',
-  // })
-  // @ApiParam({
-  //   name: 'id',
-  //   type: Number,
-  //   description: 'Numeric identifier of the film',
-  //   example: 1,
-  // })
-  // @ApiFoundResponse({
-  //   description: 'Redirected to the signed trailer URL.',
-  //   headers: {
-  //     Location: {
-  //       description: 'Time-limited signed URL pointing to the trailer file',
-  //       schema: {
-  //         type: 'string',
-  //         format: 'uri',
-  //       },
-  //     },
-  //   },
-  // })
-  // @ApiBadRequestResponse({
-  //   description: 'Invalid film ID parameter (must be an integer).',
-  // })
-  // @ApiNotFoundResponse({
-  //   description: 'Film or trailer asset was not found.',
-  // })
+  @ApiGetFilmTrailer()
   async getTrailer(
     @Param() param: FilmIdParam,
   ): Promise<IApiResponse<{ url: string }>> {
     const { filmId } = param;
     const { url } = await this.filmsService.getTrailerUrlById(filmId);
 
+    this.logger.debug(`Film trailer URL retrieved: filmId=${filmId}`);
+    
     return { data: { url }, message: 'Recieved link into trailer' };
   }
 

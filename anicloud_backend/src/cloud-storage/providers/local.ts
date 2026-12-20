@@ -37,7 +37,7 @@ export class LocalService extends CloudStorage {
   async uploadFile(
     key: string,
     file: Buffer | Readable,
-    contentType?: ContentType | string,
+    contentType?: ContentType | (string & {}),
   ): Promise<string> {
     try {
       key = setDefaultExtensions(key, contentType);

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Token } from './entities/token.entity.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -13,6 +13,7 @@ import { TokenProvider } from './provider/TokenProvider.js';
  */
 @Injectable()
 export class TokensService {
+  private readonly logger = new Logger(TokensService.name);
   /**
    * Initializes `TokensService` with repository, hashing, configuration, and token utilities
    *
@@ -54,6 +55,7 @@ export class TokensService {
     if (tokenRecord) {
       tokenRecord.token = hashedToken;
       await this.tokenRepository.save(tokenRecord);
+      this.logger.log(`Refresh token rotated: email=${email}`);
     } else {
       const expiresAt = this.tokenProvider.getExpirationDate(
         this.configService.get<string>('JWT_REFRESH_EXPIRES_IN'),
@@ -68,6 +70,9 @@ export class TokensService {
       });
 
       await this.tokenRepository.save(tokenRecord);
+      this.logger.log(
+        `Refresh token created: email=${email}, expiresAt=${expiresAt.toISOString()}`,
+      );
     }
   }
 
@@ -87,12 +92,23 @@ export class TokensService {
     });
 
     if (!tokenRecord) {
+      this.logger.warn(
+        `Refresh token validation failed (record not found): email=${email}`,
+      );
+      return false;
+    }
+    const hashedIncomingToken = this.hashService.hashSha256(rawToken);
+    const isValid = tokenRecord.token === hashedIncomingToken;
+
+    if (!isValid) {
+      this.logger.warn(
+        `Refresh token validation failed (hash mismatch): email=${email}`,
+      );
       return false;
     }
 
-    const hashedIncomingToken = this.hashService.hashSha256(rawToken);
-
-    return tokenRecord.token === hashedIncomingToken;
+    this.logger.debug(`Refresh token validated: email=${email}`);
+    return true;
   }
 
   /**
@@ -102,6 +118,12 @@ export class TokensService {
    * @returns A promise that resolves once the deletion query completes
    */
   public async removeRefreshToken(email: string): Promise<void> {
-    await this.tokenRepository.delete({ email, type: TokenType.refresh });
+    const result = await this.tokenRepository.delete({
+      email,
+      type: TokenType.refresh,
+    });
+    this.logger.log(
+      `Refresh token revoked: email=${email}, deletedCount=${result.affected ?? 0}`,
+    );
   }
 }

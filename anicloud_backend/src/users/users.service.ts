@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from './entities/user.entity.js';
 import {
@@ -19,6 +19,7 @@ import { RolesService } from '../roles/roles.service.js';
  */
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
   /**
    * Initializes `UsersService` with repository, hashing, transaction data source,
    * and role assignment dependencies.
@@ -47,11 +48,17 @@ export class UsersService {
     const normalizedEmail = email.toLowerCase().trim();
 
     // 2. Використовуємо findOne замість findBy, щоб отримати об'єкт або null
-    return this.userRepository.findOne({
+    const user = await this.userRepository.findOne({
       where: { email: normalizedEmail },
     });
+
+    this.logger.debug(
+      `User lookup by email: email=${normalizedEmail}, found=${Boolean(user)}`,
+    );
+
+    return user;
   }
-  
+
   /**
    * Finds a user by numeric ID with optional TypeORM relations and field selection.
    *
@@ -66,11 +73,17 @@ export class UsersService {
       select?: FindOptionsSelect<User>;
     },
   ): Promise<IUser | null> {
-    return this.userRepository.findOne({
+    const user = await this.userRepository.findOne({
       where: { id: userId },
       relations: options?.relations,
       select: options?.select,
     });
+
+    this.logger.debug(
+      `User lookup by id: userId=${userId}, found=${Boolean(user)}`,
+    );
+
+    return user;
   }
 
   async createUser(createUserDto: CreateUserDto): Promise<UserResponseDto> {
@@ -82,6 +95,9 @@ export class UsersService {
     });
 
     if (existingUser) {
+      this.logger.warn(
+        `User creation rejected (email already exists): email=${normalizedEmail}`,
+      );
       throw new ConflictException('User with same email already exist');
     }
 
@@ -104,7 +120,9 @@ export class UsersService {
 
       return createdUser;
     });
-
+    this.logger.log(
+      `User created: userId=${savedUser.id}, email=${normalizedEmail}`,
+    );
     return new UserResponseDto(savedUser);
   }
 }

@@ -1,65 +1,78 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Logger,
+  Post,
+} from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { RegisterReqDto } from './dto/reqeust/Register.req.dto.js';
 import { LoginReqDto } from './dto/reqeust/Login.req.dto.js';
 import { IApiResponse } from '../lib/common/api-response.interface.js';
 import { TokenPayloadDto } from '../lib/common/DTOs/TokenPayload.dto.js';
-
-// import { ApiDescriptionEndpoint } from '../lib/common/decorators/ApiDescriptionEndpoint.doc.js';
 import { RefreshAuthReqDto } from './dto/reqeust/RefreshAuth.req.dto.js';
 import { LogoutReqDto } from './dto/reqeust/Logout.req.dto.js';
+import { ApiRegister } from './dto/api/Register.api.dto.js';
+import { ApiLogin } from './dto/api/Login.api.dto.js';
+import { ApiRefreshToken } from './dto/api/RefreshToken.api.dto.js';
+import { ApiLogout } from './dto/api/Logout.api.dto.js';
+
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(private readonly authService: AuthService) {}
 
+  /**
+   * Registers a new user account.
+   *
+   * Validates the registration payload, checks for existing accounts with the same
+   * email or username, and delegates account creation with the default role to
+   * `AuthService.register()`.
+   *
+   * @param dto - Registration payload containing user credentials and profile data.
+   * @returns Standardized API response confirming account creation (`201 Created`).
+   *
+   * @throws {BadRequestException} If `dto` fails validation constraints.
+   * @throws {ConflictException} If a user with the given email or username already exists.
+   */
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
-  // @ApiDescriptionEndpoint({
-  //   summary: 'Register a new user',
-  //   description:
-  //     'Validates registration payload, checks for duplicate accounts, and creates a new user with the default role.',
-  //   bodyType: RegisterReqDto,
-  //   status: HttpStatus.CREATED,
-  //   response: {
-  //     message: 'User registration',
-  //     description: 'User successfully created',
-  //   },
-  //   conflictDescription: 'User with such email or username already exists',
-  // })
+  @ApiRegister()
   async register(@Body() dto: RegisterReqDto): Promise<IApiResponse> {
     await this.authService.register(dto);
+    this.logger.log(
+      `User registered: email=${dto.email}, username=${dto.username}`,
+    );
     return {
       message: 'User successfully created',
     };
   }
 
+  /**
+   * Authenticates a user and issues access and refresh JWT tokens.
+   *
+   * Validates login credentials via `LoginReqDto`, delegates authentication to
+   * `AuthService.login()`, and records a concise audit log entry without
+   * exposing passwords or token values.
+   *
+   * @param dto - User login credentials.
+   * @returns Standardized API response containing `accessToken` and `refreshToken` (`TokenPayloadDto`).
+   *
+   * @throws {BadRequestException} If `dto` fails validation or contains unknown properties.
+   * @throws {UnauthorizedException} If credentials are invalid or authentication fails.
+   */
   @HttpCode(HttpStatus.OK)
   @Post('login')
-  // @ApiDescriptionEndpoint({
-  //   summary: 'Login user',
-  //   description: 'User authorization into system',
-  //   status: HttpStatus.OK,
-  //   bodyType: LoginReqDto,
-  //   response: {
-  //     description: 'Successfully authenticated',
-  //     message: 'User successfully authenticated',
-  //     dto: TokenPayloadDto,
-  //   },
-  //   requiresAuth: true,
-  //   badResponse: {
-  //     description: 'Validation failed for password field or unknown properties',
-  //     messages: [
-  //       'property p1assword should not exist',
-  //       'Password should not be empty',
-  //       'Password must be at least 6 characters long',
-  //       'Password must be a string',
-  //     ],
-  //   },
-  // })
+  @ApiLogin()
   async login(
     @Body() dto: LoginReqDto,
   ): Promise<IApiResponse<TokenPayloadDto>> {
     const result = await this.authService.login(dto);
+
+    this.logger.log(`User authenticated: identifier=${dto.email}`);
+
     return {
       data: {
         accessToken: result.accessToken,
@@ -69,24 +82,30 @@ export class AuthController {
     };
   }
 
+  /**
+   * Rotates access and refresh JWT tokens using a valid refresh token.
+   *
+   * Extracts `refreshToken` from `RefreshAuthReqDto`, delegates token validation
+   * and rotation to `AuthService.refreshTokens()`, and writes a concise audit log
+   * entry without exposing token values.
+   *
+   * @param payload - Request body containing the refresh token.
+   * @returns Standardized API response with newly issued `accessToken` and `refreshToken` (`TokenPayloadDto`).
+   *
+   * @throws {BadRequestException} If `payload` fails DTO validation.
+   * @throws {UnauthorizedException} If the refresh token is invalid, expired, or revoked.
+   */
   @HttpCode(HttpStatus.OK)
   @Post('refresh')
-  // @ApiDescriptionEndpoint({
-  //   summary: 'Refresh user authorization',
-  //   description: 'Refresh access and refresh token by refresh token',
-  //   bodyType: RefreshAuthReqDto,
-  //   status: HttpStatus.OK,
-  //   response: {
-  //     description: 'Refresh tokens',
-  //     message: 'Tokens were successfully refreshed',
-  //     dto: TokenPayloadDto,
-  //   },
-  // })
+  @ApiRefreshToken()
   async refreshTokens(
     @Body() payload: RefreshAuthReqDto,
   ): Promise<IApiResponse<TokenPayloadDto>> {
     const { refreshToken } = payload;
     const result = await this.authService.refreshTokens(refreshToken);
+
+    this.logger.log('Auth tokens refreshed');
+
     return {
       data: {
         accessToken: result.accessToken,
@@ -96,12 +115,27 @@ export class AuthController {
     };
   }
 
+  /**
+   * Logs out a user and invalidates their active session.
+   *
+   * Extracts `email` from `LogoutReqDto`, delegates session revocation to
+   * `AuthService.logout()`, and writes a concise audit log entry.
+   *
+   * @param payload - Request body containing the email of the user logging out.
+   * @returns Standardized API response confirming logout (`200 OK`).
+   *
+   * @throws {BadRequestException} If `payload` fails DTO validation.
+   * @throws {NotFoundException} If no user exists with the given `email`.
+   */
   @HttpCode(HttpStatus.OK)
   @Post('logout')
- 
+  @ApiLogout()
   async logout(@Body() payload: LogoutReqDto): Promise<IApiResponse> {
     const { email } = payload;
     await this.authService.logout(email);
+    
+    this.logger.log(`User logged out: email=${email}`);
+
     return {
       message: 'User logout',
     };

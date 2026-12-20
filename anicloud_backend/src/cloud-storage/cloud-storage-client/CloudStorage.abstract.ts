@@ -32,7 +32,7 @@ export abstract class CloudStorage {
   abstract uploadFile(
     key: string,
     file: Buffer | Readable,
-    contentType?: ContentType | string,
+    contentType?: ContentType | (string & {}),
   ): Promise<string> | string;
 
   /**

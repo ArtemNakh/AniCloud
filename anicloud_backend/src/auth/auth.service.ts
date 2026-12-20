@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { UsersService } from '../users/users.service.js';
 import { TokenProvider } from '../tokens/provider/TokenProvider.js';
@@ -16,6 +16,8 @@ import { TokenPayloadDto } from '../lib/common/DTOs/TokenPayload.dto.js';
  */
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   /**
    * Initializes `AuthService`
    *
@@ -45,14 +47,21 @@ export class AuthService {
     // 1. Перевірка, чи існує користувач
     const existingUser = await this.usersService.findByEmail(dto.email);
     if (existingUser) {
+      this.logger.warn(
+        `Registration rejected: email already exists (${dto.email})`,
+      );
       throw new BadRequestException('User with this email already exists');
     }
     // 3. Збереження в БД
-    const newUser = await this.usersService.createUser({
+    await this.usersService.createUser({
       username: dto.username,
       password: dto.password,
       email: dto.email,
     });
+
+    this.logger.log(
+      `User registered: email=${dto.email}, username=${dto.username}`,
+    );
 
     return {
       message: 'User registered successfully',
@@ -73,6 +82,7 @@ export class AuthService {
     const user = await this.usersService.findByEmail(dto.email);
 
     if (!user) {
+      this.logger.warn(`Login failed: user not found for email=${dto.email}`);
       throw new UnauthorizedException('Invalid email or password');
     }
 
@@ -82,6 +92,9 @@ export class AuthService {
     );
 
     if (!isPasswordValid) {
+      this.logger.warn(
+        `Login failed: invalid password for userId=${user.id}, email=${dto.email}`,
+      );
       throw new UnauthorizedException('Invalid email or password');
     }
 
@@ -96,6 +109,10 @@ export class AuthService {
     const refreshToken = this.tokenProvider.generateRefreshToken(user.id);
 
     await this.tokensService.saveRefreshToken(user.email, refreshToken);
+
+    this.logger.log(
+      `User logged in: userId=${user.id}, email=${user.email}, roles=[${roles.join(',')}]`,
+    );
 
     return {
       accessToken,
@@ -118,13 +135,15 @@ export class AuthService {
   async refreshTokens(oldRefreshToken: string): Promise<TokenPayloadDto> {
     // 1. Верифікація старого рефреш-токена (TokenService викине UnauthorizedException, якщо він невалідний)
     const payload = this.tokenProvider.verifyRefreshToken(oldRefreshToken);
-    console.log('payload', payload);
+
     // 2. Пошук користувача в базі та перевірка наявності рефреш-токена
     const user = await this.usersService.findById(Number(payload.sub), {
       relations: { roles: true },
     });
-    console.log('user', user);
     if (!user) {
+      this.logger.warn(
+        `Token refresh rejected: user not found for sub=${payload.sub}`,
+      );
       throw new UnauthorizedException('Access Denied');
     }
 
@@ -133,15 +152,19 @@ export class AuthService {
       user.email,
       oldRefreshToken,
     );
-    console.log('isvalid', isValid);
     if (!isValid) {
+      this.logger.warn(
+        `Token refresh rejected: invalid or revoked refresh token for userId=${user.id}`,
+      );
       throw new UnauthorizedException('Access Denied');
     }
 
     // 4. Ротація: генерація нової пари токенів
+    const roles =
+      user.roles?.map((role: IRole) => role.name).filter(Boolean) ?? [];
     const tokenPayload: ITokenPayload = {
       sub: user.id,
-      roles: user.roles.map((role: IRole) => role.name),
+      ...(roles.length > 0 && { roles }),
     };
     const accessToken = this.tokenProvider.generateAccessToken(tokenPayload);
     const newRefreshToken = this.tokenProvider.generateRefreshToken(user.id);
@@ -149,6 +172,9 @@ export class AuthService {
     // 5. Збереження нового хешу в БД
     await this.tokensService.saveRefreshToken(user.email, newRefreshToken);
 
+    this.logger.log(
+      `Tokens rotated: userId=${user.id}, roles=[${roles.join(',')}]`,
+    );
     return { accessToken, refreshToken: newRefreshToken };
   }
 
@@ -160,7 +186,12 @@ export class AuthService {
    */
   async logout(email: string): Promise<{ message: string }> {
     // Видалення (або занулення) Refresh токена з бази даних
-    this.tokensService.removeRefreshToken(email);
+    await this.tokensService.removeRefreshToken(email);
+
+    this.logger.log(
+      `User logged out and refresh token revoked: email=${email}`,
+    );
+
     return {
       message: 'Logout user',
     };

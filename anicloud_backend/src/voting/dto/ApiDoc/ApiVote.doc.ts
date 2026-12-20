@@ -1,20 +1,14 @@
 import { applyDecorators, HttpCode, HttpStatus } from '@nestjs/common';
 import {
-  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
-  ApiConflictResponse,
   ApiExtraModels,
-  ApiForbiddenResponse,
-  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
-  ApiUnauthorizedResponse,
   getSchemaPath,
 } from '@nestjs/swagger';
 import { CastVoteBodyDto } from '../request/CastVote.body.dto.js';
-import { VoteResponseDto } from '../response/Vote.response.dto.js';
 import {
   ApiAuthError,
   ApiCommonValidationError,
