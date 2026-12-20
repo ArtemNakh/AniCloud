@@ -39,6 +39,11 @@ import { ITokenPayload } from '../tokens/provider/TokensProvider.interface.js';
 import { AccessGuard } from '../lib/common/Guards/Access.guard.js';
 import { JwtAuthGuard } from '../lib/common/Guards/JwtAuth.guard.js';
 import { Authorize } from '../lib/common/decorators/access.decorator.js';
+import type { Request } from 'express';
+import { RoleName } from '../roles/entities/role.interface.js';
+import { Permission } from '../lib/common/permissions.enum.js';
+import { CurrentUser } from '../lib/common/decorators/GetCurrentUser.decorator.js';
+import type { AuthUser } from '../lib/common/types/auth-request.type.js';
 
 @Controller('voting')
 @UseGuards(JwtAuthGuard, AccessGuard)
@@ -129,26 +134,55 @@ export class VotingController {
   //   permissions: [Permission.APPROVALS_VOTE],
   //   match: 'all',
   // })
-  Не працює отримання id
-@Authorize({})
+  @Authorize({})
   @ApiVote()
   async vote(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: CastVoteBodyDto,
-    @Req() req: { currentUser?: IUser; user?: ITokenPayload },
+    @CurrentUser() user: AuthUser,
   ): Promise<IApiResponse<Vote_RequestResponseDto>> {
-    const adminId = Number(req.currentUser?.id ?? req.user?.sub);
-    console.log('vote vote/', req," adminId,",adminId);
-    
+    const adminId = Number(user.sub);
+
     const votingAndRequest = await this.votingService.vote({
       requestId: id,
       adminId: adminId,
       decision: dto.decision,
       comment: dto.comment,
     });
+    this.logger.log(
+      `Vote recorded: requestId=${id}, adminId=${adminId}, decision=${dto.decision}`,
+    );
     return { data: votingAndRequest, message: 'Vote was took' };
   }
 
+  /**
+   * Creates a new change approval (voting) request.
+   *
+   * Initiates a voting workflow for a target entity with the specified approval
+   * and rejection thresholds. Uses the authenticated user's identifier extracted
+   * from the JWT payload as the request creator (`createdBy`).
+   *
+   * @param dto - Request payload defining the action, target, quorum thresholds, and optional expiration.
+   * @param user - Authenticated token payload injected by `@CurrentUser()` from `request.user`.
+   * @returns Standardized API response containing the created approval request (`ApprovalRequestResponseDto`).
+   *
+   * @throws {UnauthorizedException} If the request is missing a valid bearer token or user identifier.
+   * @throws {ForbiddenException} If the caller lacks the required role or permission (`ADMINCONTENT` / `APPROVALS_VOTE`).
+   * @throws {BadRequestException} If `dto` validation fails or `expiresAt` is invalid.
+   *
+   * @example
+   * // POST /voting-requests
+   * // Authorization: Bearer <jwt>
+   * // Body:
+   * // {
+   * //   "actionType": "PUBLISH",
+   * //   "targetType": "ANIME",
+   * //   "targetId": 42,
+   * //   "requiredApprovals": 2,
+   * //   "requiredRejections": 1,
+   * //   "expiresAt": "2026-12-31T23:59:59.000Z"
+   * // }
+   */
   @Post()
   @HttpCode(HttpStatus.CREATED)
   // @ApiBearerAuth()
@@ -160,26 +194,42 @@ export class VotingController {
   @ApiCreateVoteRequest()
   async create(
     @Body() dto: CreateVotingRequestBodyDto,
-    @Req() req: { currentUser: IUser },
+    @CurrentUser() user: AuthUser,
   ): Promise<IApiResponse<ApprovalRequestResponseDto>> {
-    console.log('controle', dto);
-    // console.log('user', req.currentUser.id);
+    const createdBy = Number(user.sub);
     const res = await this.votingService.createRequest({
       actionType: dto.actionType,
       targetType: dto.targetType,
       targetId: dto.targetId,
       payload: dto.payload,
-      createdBy: 2, //req.user.id,
+      createdBy: createdBy,
       requiredApprovals: dto.requiredApprovals,
       requiredRejections: dto.requiredRejections,
       expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
     });
+    this.logger.log(
+      `Approval request created: id=${res.id}, createdBy=${createdBy}, target=${dto.targetType}:${dto.targetId}`,
+    );
     return { data: res, message: 'Request vote was successfully created' };
   }
 
   /**
-   * Скасувати PENDING-запит (може лише автор запиту).
-   * POST /voting/:id/cancel
+   * Cancels a `PENDING` voting request.
+   *
+   * Only the original author of the request (`createdBy`) is allowed to cancel it.
+   * Extracts the authenticated user's identifier from the JWT payload via
+   * `@CurrentUser()` and `extractUserId()`, then delegates cancellation to
+   * `VotingService.cancelRequest()`.
+   *
+   * @param id - Unique numeric identifier of the voting request to cancel.
+   * @param user - Authenticated token payload injected by `@CurrentUser()` from `request.user`.
+   * @returns Standardized API response containing the cancelled request state (`CancelRequestResponseDto`).
+   *
+   * @throws {UnauthorizedException} If the request is missing a valid bearer token or user identifier.
+   * @throws {ForbiddenException} If the caller is not the request author or lacks required roles/permissions.
+   * @throws {NotFoundException} If no voting request exists with the given `id`.
+   * @throws {ConflictException} If the request is no longer in `PENDING` status.
+   *
    */
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)

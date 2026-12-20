@@ -18,9 +18,8 @@ export function setupSwagger(app: INestApplication): void {
         type: 'http',
         scheme: 'bearer',
         bearerFormat: 'JWT',
-        in: 'header',
       },
-      'access-token', // ім'я схеми (за замовчуванням 'bearer')
+      'bearer', 
     )
     .build();
 

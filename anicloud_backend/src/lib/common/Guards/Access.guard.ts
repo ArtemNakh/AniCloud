@@ -3,6 +3,7 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -12,6 +13,7 @@ import {
   AccessOptions,
   IS_PUBLIC_KEY,
 } from '../decorators/access.decorator.js';
+import { extractUserId } from '../types/auth-request.type.js';
 
 /**
  * Guard that enforces role-based and permission-based authorization for authenticated requests.
@@ -66,6 +68,7 @@ import {
 */
 @Injectable()
 export class AccessGuard implements CanActivate {
+  private readonly logger = new Logger(AccessGuard.name);
   /**
    * Initializes `AccessGuard` with metadata reflection and user lookup dependencies.
    *
@@ -105,10 +108,12 @@ export class AccessGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest();
-    const authUser = request.user as
-      { id?: number; sub?: number | string; roles?: string[] } | undefined;
+    const authUser = request.user;
 
     if (!authUser) {
+      this.logger.warn(
+        `Missing request.user on ${request.method} ${request.originalUrl}`,
+      );
       throw new UnauthorizedException('User is not authenticated');
     }
 
@@ -124,8 +129,11 @@ export class AccessGuard implements CanActivate {
       return true;
     }
 
-    const userId = Number(authUser.id ?? authUser.sub);
+    const userId = extractUserId(authUser);
     if (!userId || Number.isNaN(userId)) {
+      this.logger.warn(
+        `Invalid user identifier in token on ${request.method} ${request.originalUrl}`,
+      );
       throw new UnauthorizedException('Invalid user identifier in token');
     }
 
@@ -138,6 +146,9 @@ export class AccessGuard implements CanActivate {
     });
 
     if (!dbUser) {
+      this.logger.warn(
+        `User user=${userId} not found in DB on ${request.method} ${request.originalUrl}`,
+      );
       throw new UnauthorizedException('User not found');
     }
 
@@ -175,11 +186,16 @@ export class AccessGuard implements CanActivate {
     }
 
     if (!isAllowed) {
+      this.logger.warn(
+        `Access denied for user=${userId} on ${request.method} ${request.originalUrl} (match=${matchMode})`,
+      );
       throw new ForbiddenException('Insufficient permissions');
     }
 
     request.currentUser = dbUser;
-
+    this.logger.debug(
+      `Access granted for user=${userId} on ${request.method} ${request.originalUrl}`,
+    );
     return true;
   }
 }

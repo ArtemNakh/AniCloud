@@ -19,8 +19,10 @@ export function ApiCreateVoteRequest() {
   return applyDecorators(
     ApiBearerAuth(),
     ApiOperation({
-      summary: 'Creating a vote',
-      description: 'Create and return new vote with some action',
+      summary: 'Create a voting request',
+      description:
+        'Creates a new change approval (voting) request using the authenticated administrator ' +
+        'from the JWT token (`createdBy = Number(user.sub)`) and returns the created request.',
     }),
     ApiBody({
       type: CreateVotingRequestBodyDto,

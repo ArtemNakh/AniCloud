@@ -2,6 +2,7 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -34,6 +35,7 @@ import { ITokenPayload } from '../../../tokens/provider/TokensProvider.interface
  */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
+  private readonly logger = new Logger(JwtAuthGuard.name);
   /**
    * Initializes `JwtAuthGuard` with metadata reflection and token verification dependencies.
    *
@@ -71,17 +73,22 @@ export class JwtAuthGuard implements CanActivate {
     const token = this.extractBearerToken(request.headers?.authorization);
 
     if (!token) {
+      this.logger.warn(
+        `Missing or invalid Authorization header on ${request.method} ${request.originalUrl}`,
+      );
       throw new UnauthorizedException(
         'Missing or invalid Authorization header',
       );
     }
 
     try {
-      console.log('token', token);
       const payload = this.tokenProvider.verifyAccessToken(
         token,
       ) as ITokenPayload;
       request.user = payload;
+      this.logger.debug(
+        `Authenticated user=${payload.sub} on ${request.method} ${request.originalUrl}`,
+      );
       return true;
     } catch {
       throw new UnauthorizedException('Invalid or expired access token');

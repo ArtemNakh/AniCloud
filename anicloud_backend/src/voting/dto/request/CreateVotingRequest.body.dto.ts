@@ -25,7 +25,7 @@ export class CreateVotingRequestBodyDto {
 
   @ApiProperty({
     enum: [...APPROVAL_TARGET_TYPES],
-    example: 'MOVIE',
+    example: APPROVAL_TARGET_TYPES[0],
     description: 'Тип цільової сутності',
   })
   @IsIn(APPROVAL_TARGET_TYPES)
