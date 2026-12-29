@@ -1,10 +1,14 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Logger,
   Post,
+  Req,
+  Res,
+  UseGuards,
 } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { RegisterReqDto } from './dto/reqeust/Register.req.dto.js';
@@ -17,12 +21,26 @@ import { ApiRegister } from './dto/api/Register.api.dto.js';
 import { ApiLogin } from './dto/api/Login.api.dto.js';
 import { ApiRefreshToken } from './dto/api/RefreshToken.api.dto.js';
 import { ApiLogout } from './dto/api/Logout.api.dto.js';
+import { JwtAuthGuard } from '../lib/common/Guards/JwtAuth.guard.js';
+import { CurrentUser } from '../lib/common/decorators/GetCurrentUser.decorator.js';
+import {
+  type AuthUser,
+  extractUserId,
+} from '../lib/common/types/auth-request.type.js';
+import { CurrentUserDto } from '../lib/common/DTOs/CurrentUser.dto.js';
+import { AuthCookieService } from './cookies/AuthCookie.service.js';
+import type { Response } from 'express';
+import { Authorize } from '../lib/common/decorators/access.decorator.js';
+import { AccessGuard } from '../lib/common/Guards/Access.guard.js';
 
 @Controller('auth')
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
 
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly authCookieService: AuthCookieService,
+  ) {}
 
   /**
    * Registers a new user account.
@@ -68,9 +86,14 @@ export class AuthController {
   @ApiLogin()
   async login(
     @Body() dto: LoginReqDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<IApiResponse<TokenPayloadDto>> {
     const result = await this.authService.login(dto);
 
+    this.authCookieService.setAuthCookies(res, {
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+    });
     this.logger.log(`User authenticated: identifier=${dto.email}`);
 
     return {
@@ -116,6 +139,36 @@ export class AuthController {
   }
 
   /**
+   * Retrieves the profile of the currently authenticated user.
+   *
+   * Protected by {@link JwtAuthGuard}, which validates the access token cookie
+   * and attaches the authenticated user or token payload to the request.
+   * Extracts the user identifier via {@link extractUserId}, loads the user
+   * record through {@link AuthService.me}, and returns it in the standard API
+   * response envelope.
+   *
+   * @param user - Authenticated user entity or JWT payload extracted by {@link CurrentUser}.
+   * @returns Standardized API response containing the current user's {@link CurrentUserDto}.
+   * @throws {UnauthorizedException} If the access token is missing/invalid or the user no longer exists.
+   */
+  @Get('me')
+  @UseGuards(JwtAuthGuard, AccessGuard)
+  @Authorize({})
+  async me(
+    @CurrentUser() user: AuthUser,
+  ): Promise<IApiResponse<CurrentUserDto>> {
+    const userId = Number(user.sub);
+
+    const currentUser = await this.authService.me(userId);
+    console.log('currentuser');
+
+    return {
+      data: currentUser,
+      message: 'Current user fetched successfully',
+    };
+  }
+
+  /**
    * Logs out a user and invalidates their active session.
    *
    * Extracts `email` from `LogoutReqDto`, delegates session revocation to
@@ -133,7 +186,7 @@ export class AuthController {
   async logout(@Body() payload: LogoutReqDto): Promise<IApiResponse> {
     const { email } = payload;
     await this.authService.logout(email);
-    
+
     this.logger.log(`User logged out: email=${email}`);
 
     return {

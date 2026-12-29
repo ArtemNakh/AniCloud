@@ -9,6 +9,7 @@ import { TokensService } from '../tokens/tokens.service.js';
 import { IRole } from '../roles/entities/role.interface.js';
 import { LoginPayloadDto } from './dto/service/Login.payload.dto.js';
 import { TokenPayloadDto } from '../lib/common/DTOs/TokenPayload.dto.js';
+import { CurrentUserDto } from '../lib/common/DTOs/CurrentUser.dto.js';
 
 /**
  * Handles authentication flows including user registration, credential login,
@@ -32,6 +33,32 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly tokensService: TokensService,
   ) {}
+
+  /**
+   * Fetches and maps the profile of the currently authenticated user.
+   *
+   * Looks up the user by identifier via {@link UsersService.findById}, logs a
+   * warning if no matching record exists, and normalizes role names into a
+   * string array for {@link CurrentUserDto}.
+   *
+   * @param userId - Identifier of the authenticated user extracted from the session or JWT.
+   * @returns Serialized profile data for the current user.
+   * @throws {UnauthorizedException} If no user record matches the given `userId`.
+   */
+  async me(userId: number): Promise<CurrentUserDto> {
+    const user = await this.usersService.findById(userId);
+
+    if (!user) {
+      this.logger.warn(`Current user not found: userId=${userId}`);
+      throw new UnauthorizedException('User not found');
+    }
+
+    return {
+      id: user.id,
+      email: user.email,
+      roles: user.roles?.map((role) => role.name).filter(Boolean) ?? [],
+    };
+  }
 
   /**
    * Registers a new user account if the email address is not already taken.

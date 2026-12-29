@@ -52,7 +52,8 @@ export class JwtAuthGuard implements CanActivate {
    *
    * Execution flow:
    * 1. Allows requests marked with `@Public()` on the handler or controller.
-   * 2. Extracts the token from `Authorization: Bearer <token>`.
+  * 2. Extracts the token from `Authorization: Bearer <token>`, falling back to
+   *    the `access_token` cookie when the header is missing.
    * 3. Verifies the token via `TokenProvider.verifyAccessToken` and stores the payload in `request.user`.
    *
    * @param context - Current NestJS execution context wrapping the HTTP request.
@@ -70,7 +71,9 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest();
-    const token = this.extractBearerToken(request.headers?.authorization);
+    const token =
+      this.extractBearerToken(request.headers?.authorization) ??
+      this.extractCookieToken(request.headers?.cookie, 'access_token');
 
     if (!token) {
       this.logger.warn(
@@ -115,5 +118,36 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     return token;
+  }
+
+  /**
+   * Extracts a named cookie value from a raw HTTP `Cookie` request header.
+   *
+   * Splits the header by semicolons, matches the first entry whose trimmed name
+   * equals `cookieName`, preserves `=` characters inside the value, and
+   * percent-decodes the result. Returns `undefined` when the header is absent,
+   * the cookie is not found, or its value is empty.
+   *
+   * @param cookieHeader - Raw `Cookie` header string from the incoming request.
+   * @param cookieName - Exact name of the cookie to locate (e.g. `access_token`).
+   * @returns The decoded cookie value, or `undefined` if missing or empty.
+   */
+  private extractCookieToken(
+    cookieHeader: string | undefined,
+    cookieName: string,
+  ): string | undefined {
+    if (!cookieHeader) {
+      return undefined;
+    }
+
+    for (const part of cookieHeader.split(';')) {
+      const [rawName, ...rest] = part.trim().split('=');
+      if (rawName === cookieName) {
+        const value = rest.join('=');
+        return value ? decodeURIComponent(value) : undefined;
+      }
+    }
+
+    return undefined;
   }
 }

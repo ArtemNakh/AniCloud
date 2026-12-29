@@ -7,11 +7,12 @@ import { setupSwagger } from '../configs/SwaggerSetup.config.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     logger: ['error', 'warn', 'log', 'debug', 'verbose'],
-    abortOnError: false, 
+    abortOnError: false,
   });
 
   setupSwagger(app);
 
+  app.enableCors({ origin: process.env.FRONTEND_URL, credentials: true });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true, // Видаляє з DTO будь-які поля, яких немає в класі
